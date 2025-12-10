@@ -126,3 +126,66 @@ class DetectionMetrics:
         miou = self.iou_sum / self.iou_cnt if self.iou_cnt > 0 else 0.0
         return precision, recall, miou
 
+def compute_ap(det_boxes: list, gt_boxes: dict, iou_threshold: float = 0.5) -> Tuple[float, List[float], List[float]]:
+    """计算 AP 以及 Precision-Recall 曲线数据。
+    
+    Args:
+        det_boxes: list of (img_idx, conf, x1, y1, x2, y2)
+        gt_boxes: dict {img_idx: [(x1, y1, x2, y2), ...]}
+        iou_threshold: IoU 阈值
+    
+    Returns:
+        ap: Average Precision
+        precisions: list of precision values
+        recalls: list of recall values
+    """
+    # 按置信度降序排列
+    det_boxes.sort(key=lambda x: x[1], reverse=True)
+    
+    tp = torch.zeros(len(det_boxes))
+    fp = torch.zeros(len(det_boxes))
+    
+    total_gt = sum(len(gts) for gts in gt_boxes.values())
+    if total_gt == 0:
+        return 0.0, [], []
+        
+    # 记录每个 GT 是否被匹配过
+    gt_matched = {k: torch.zeros(len(v)) for k, v in gt_boxes.items()}
+    
+    for idx, (img_idx, conf, x1, y1, x2, y2) in enumerate(det_boxes):
+        gts = gt_boxes.get(img_idx, [])
+        pred_box = (x1, y1, x2, y2)
+        
+        best_iou = 0.0
+        best_gt_idx = -1
+        
+        for i, gt in enumerate(gts):
+            iou = box_iou(pred_box, gt)
+            if iou > best_iou:
+                best_iou = iou
+                best_gt_idx = i
+        
+        if best_iou > iou_threshold:
+            if gt_matched[img_idx][best_gt_idx] == 0:
+                tp[idx] = 1
+                gt_matched[img_idx][best_gt_idx] = 1
+            else:
+                fp[idx] = 1
+        else:
+            fp[idx] = 1
+            
+    tp_cumsum = torch.cumsum(tp, dim=0)
+    fp_cumsum = torch.cumsum(fp, dim=0)
+    
+    recalls = tp_cumsum / (total_gt + 1e-6)
+    precisions = tp_cumsum / (tp_cumsum + fp_cumsum + 1e-6)
+    
+    # 添加起始点 (Recall=0, Precision=1)
+    precisions = torch.cat((torch.tensor([1.0]), precisions))
+    recalls = torch.cat((torch.tensor([0.0]), recalls))
+    
+    # 计算 AP (Area Under Curve)
+    ap = torch.trapz(precisions, recalls).item()
+    
+    return ap, precisions.tolist(), recalls.tolist()
+

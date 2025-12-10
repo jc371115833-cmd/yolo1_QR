@@ -201,7 +201,7 @@ python train.py
 
 ```bash
 # 使用命令行参数
-python predict.py --config ./config.yaml --image ./test.png --out ./predictions/single
+python predict.py --image ./test.png --out ./predictions/single
 
 # 或者仅使用 config.yaml 中的配置
 python predict.py
@@ -212,7 +212,7 @@ python predict.py
 在 `config.yaml` 中将 `run_test` 设为 `true`，可在predict部分配置测试集路径、批量大小等。
 
 ```bash
-python predict.py --config ./config.yaml --test
+python predict.py --test
 ```
 运行后评估整个测试集，计算 Precision, Recall, mIoU 等指标，生成可视化结果。
 
