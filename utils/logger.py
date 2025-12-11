@@ -17,7 +17,7 @@ def setup_logger(log_dir: str, name: str = "train") -> logging.Logger:
     logger.addHandler(stream_handler)
     return logger
 
-class TrainingRecorder:
+class TrainingRecorder: # 训练记录器
     def __init__(self, run_dir: str) -> None:
         os.makedirs(run_dir, exist_ok=True)
         self.metrics_path = os.path.join(run_dir, "metrics.jsonl")
@@ -51,6 +51,24 @@ def get_lr(optimizer) -> float:
         return 0.0
 
 def init_run_logger(base_log_dir: str, device, data_dir: str, img_size: int, S: int, batch_size: int, epochs: int):
+    """初始化运行记录器和日志记录器。
+
+    参数:
+    - base_log_dir: 基础日志目录，用于存储运行记录和检查点。
+    - device: 模型运行的设备（如 'cuda' 或 'cpu'）。
+    - data_dir: 数据集目录，包含训练和验证数据。
+    - img_size: 输入图像的大小（假设为正方形）。
+    - S: 网格大小，用于 YOLOv1 模型。
+    - batch_size: 训练批次大小。
+    - epochs: 训练总轮数。
+
+    返回:
+    - logger: 日志记录器实例，用于记录训练信息。
+    - run_dir: 运行目录，包含当前训练的所有记录和检查点。
+    - ckpt_dir: 检查点目录，用于存储模型检查点。
+    - recorder: 训练记录器实例，用于记录每个 epoch 和 batch 的指标。
+    """
+
     run_time = datetime.now().strftime('%Y%m%d_%H%M%S')
     run_dir = os.path.join(base_log_dir, run_time)
     ckpt_dir = os.path.join(run_dir, 'checkpoints')

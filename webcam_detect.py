@@ -5,52 +5,23 @@ import yaml
 import torch
 import torchvision.transforms as transforms
 
-def _sanitize_path(p: str | None) -> str:
-    if not p:
-        return ""
-    s = str(p).strip()
-    if (s.startswith('r"') and s.endswith('"')) or (s.startswith("r'") and s.endswith("'")):
-        s = s[2:-1]
-    if (s.startswith('"') and s.endswith('"')) or (s.startswith("'") and s.endswith("'")):
-        s = s[1:-1]
-    s = s.replace("\\", "/")
-    return os.path.normpath(s)
 
 def read_predict_config(path: str) -> dict:
     with open(path, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
     pcfg = cfg.get("predict", {})
     return {
-        "ckpt_path": _sanitize_path(pcfg.get("ckpt_path") or ""),
+        "ckpt_path": str(pcfg.get("ckpt_path") or ""),
         "img_size": int(pcfg.get("img_size", 512)),
         "S": int(pcfg.get("S", 4)),
-        "conf_thresh": float(pcfg.get("conf_thresh", 0.5)),
-        "iou_thresh": float(pcfg.get("iou_thresh", 0.5)),
-        "train_log_dir": _sanitize_path((cfg.get("train", {}) or {}).get("log_dir", "./logs")),
-        "live_save_dir": _sanitize_path(pcfg.get("live_save_dir", "./predictions/live")),
+        "conf_thresh": float(pcfg.get("conf_thresh", 0.5)), # 置信度阈值
+        "iou_thresh": float(pcfg.get("iou_thresh", 0.5)), # NMS 阈值
+        "live_save_dir": str(pcfg.get("live_save_dir", "./predictions/live")),
         "webcam_index": int(pcfg.get("webcam_index", 0)),
-        "record": bool(pcfg.get("record", False)),
-        "capture_fps": float(pcfg.get("capture_fps", 30.0)),
-        "record_fps": float(pcfg.get("record_fps", 30.0)),
+        "record": bool(pcfg.get("record", False)),  # 是否录制视频
+        "capture_fps": float(pcfg.get("capture_fps", 30.0)),    # 摄像头捕获帧率
+        "record_fps": float(pcfg.get("record_fps", 30.0)),    # 视频录制帧率
     }
-
-def find_latest_checkpoint(search_dir: str) -> str | None:
-    latest = None
-    latest_mtime = -1.0
-    if not os.path.isdir(search_dir):
-        return None
-    for root, _, files in os.walk(search_dir):
-        for f in files:
-            if f.endswith(".pth"):
-                path = os.path.join(root, f)
-                try:
-                    mtime = os.path.getmtime(path)
-                except Exception:
-                    mtime = 0.0
-                if mtime > latest_mtime:
-                    latest_mtime = mtime
-                    latest = path
-    return latest
 
 from models.yolov1QR import YOLOv1_QR
 from utils.utils import cell_to_bbox
@@ -70,6 +41,16 @@ def build_transform(img_size: int):
     ])
 
 def decode_boxes(pred: torch.Tensor, S: int, conf_thresh: float, iou_thresh: float):
+    """
+    解码模型输出的预测框
+    Args:
+        pred: 模型输出的预测框，形状为 (B, S, S, 5)
+        S: 网格大小
+        conf_thresh: 置信度阈值
+        iou_thresh: NMS 阈值
+    Returns:
+        解码后的预测框，形状为 (N, 4)，N 为保留的框数量
+    """
     B = pred.size(0)
     pred = pred.view(B, S, S, 5).detach().cpu()
     boxes = []
@@ -90,32 +71,11 @@ def decode_boxes(pred: torch.Tensor, S: int, conf_thresh: float, iou_thresh: flo
     return [(boxes[k], scores[k]) for k in keep]
 
 def main():
-    parser = argparse.ArgumentParser(description="Webcam QR Real-time Detection")
-    parser.add_argument("--config", type=str, default="./config.yaml")
-    parser.add_argument("--index", type=int, default=None)  # 摄像头索引，默认 0
-    parser.add_argument("--record", action="store_true")
-    parser.add_argument("--fps", type=float, default=None)
-    parser.add_argument("--record-fps", type=float, default=None)
-    args = parser.parse_args()
-
-    cfg = read_predict_config(args.config)
-    if args.index is not None:
-        cfg["webcam_index"] = int(args.index)
-    if args.record:
-        cfg["record"] = True
-    if args.fps is not None:
-        cfg["capture_fps"] = float(args.fps)
-    if args.__dict__.get("record_fps") is not None:
-        cfg["record_fps"] = float(args.__dict__.get("record_fps"))
-
-    try:
-        import cv2
-    except Exception:
-        print("未找到 OpenCV (cv2)。请在 Anaconda 环境中安装: pip install opencv-python")
-        return
+    import cv2
+    cfg = read_predict_config("./config.yaml")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    ckpt_path = cfg["ckpt_path"] or find_latest_checkpoint(cfg["train_log_dir"]) or ""
+    ckpt_path = cfg["ckpt_path"] or ""
     if not ckpt_path:
         print("未找到权重文件，请在 predict.ckpt_path 指定或训练后再试")
         return
@@ -123,12 +83,12 @@ def main():
     model.eval()
     tfm = build_transform(cfg["img_size"])
 
-    cap = cv2.VideoCapture(cfg["webcam_index"])
+    cap = cv2.VideoCapture(cfg["webcam_index"]) # 打开摄像头
     if not cap.isOpened():
         print(f"无法打开摄像头: index={cfg['webcam_index']}")
         return
     try:
-        cap.set(cv2.CAP_PROP_FPS, cfg["capture_fps"])
+        cap.set(cv2.CAP_PROP_FPS, cfg["capture_fps"])   # 设置摄像头捕获帧率
     except Exception:
         pass
 
@@ -136,15 +96,15 @@ def main():
     writer = None
     out_path = None
 
-    def start_record(h_w):
+    def start_record(h_w):  # 开始录制视频
         nonlocal writer, out_path
         if writer is None:
-            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-            out_path = os.path.join(cfg["live_save_dir"], time.strftime("%Y%m%d_%H%M%S") + ".mp4")
-            writer = cv2.VideoWriter(out_path, fourcc, cfg["record_fps"], h_w)
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")    # 视频编码格式
+            out_path = os.path.join(cfg["live_save_dir"], time.strftime("%Y%m%d_%H%M%S") + ".mp4")  # 视频保存路径
+            writer = cv2.VideoWriter(out_path, fourcc, cfg["record_fps"], h_w)  # 创建视频写入对象
             print(f"开始录制: {out_path}")
 
-    def stop_record():
+    def stop_record():  # 停止录制视频
         nonlocal writer, out_path
         if writer is not None:
             writer.release()
@@ -153,7 +113,7 @@ def main():
             out_path = None
 
     # 预读一帧以获取尺寸
-    ret, frame = cap.read()
+    ret, frame = cap.read() # ret 为是否成功读取帧，frame 为读取到的帧
     if not ret:
         print("无法读取摄像头帧")
         cap.release()

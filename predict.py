@@ -4,13 +4,7 @@
 - 单图预测并保存可视化与结果
 - 测试集评估并输出 precision/recall/mIoU 及逐图预测
 
-使用示例（Windows PowerShell）：
-- 单图预测：
-  python predict.py --config ./config.yaml --image ./dataset/images/test/sample.jpg --out ./predictions/single
-- 测试集评估：
-  python predict.py --config ./config.yaml --test
-
-也可在 config.yaml 的 predict 段配置等价参数：
+在 config.yaml 的 predict 配置参数：
 predict:
   image_path: ./dataset/images/test/sample.jpg
   out_dir: ./predictions/single
@@ -45,9 +39,10 @@ def read_predict_config(path: str) -> dict:
         "conf_thresh": float(pcfg.get("conf_thresh", 0.5)),
         "iou_thresh": float(pcfg.get("iou_thresh", 0.5)),
         "save_dir": pcfg.get("save_dir", "./predictions"),
+
         "image_path": pcfg.get("image_path") or "",
         "out_dir": pcfg.get("out_dir", "./predictions/single"),
-        "run_test": bool(pcfg.get("run_test", False)),
+        "run_test": bool(pcfg.get("run_test", False)),  # 是否运行测试集评估
         "test_batch_size": int(pcfg.get("test_batch_size", 64)),
     }
 
@@ -69,7 +64,7 @@ def build_transform(img_size: int):
 def decode_boxes(pred: torch.Tensor, S: int, conf_thresh: float, iou_thresh: float, sample_idx: int = 0):
     """将网络输出解码为归一化坐标框，返回 NMS 后和 NMS 前的 [(box, score)] 列表。"""
     B = pred.size(0)
-    pred = pred.view(B, S, S, 5).detach().cpu()
+    pred = pred.view(B, S, S, 5).detach().cpu()  # 转换为 [B, S, S, 5] 格式
     boxes = []
     scores = []
     for j in range(S):
@@ -95,8 +90,8 @@ def draw_boxes(image_path: str, boxes: list, out_path: str):
     w, h = img.size
     draw = ImageDraw.Draw(img)
     try:
-        font_size = max(12, int(min(w, h) * 0.02))
-        font = ImageFont.truetype("arial.ttf", font_size)
+        font_size = max(12, int(min(w, h) * 0.02))  # 字体大小为图像尺寸的 2%，不小于 12
+        font = ImageFont.truetype("arial.ttf", font_size)   # 尝试加载 Arial 字体，失败时使用默认字体
     except Exception:
         font = ImageFont.load_default()
         
@@ -157,14 +152,14 @@ def run_single(config: dict, device: torch.device):
     model.eval()
     
     tfm = build_transform(config["img_size"])
-    img = Image.open(image_path).convert("RGB")
-    img_t = tfm(img).unsqueeze(0).to(device)
+    img = Image.open(image_path).convert("RGB")  # 确保图像为 RGB 模式
+    img_t = tfm(img).unsqueeze(0).to(device)    # 转换为模型输入格式
     
     with torch.no_grad():
         pred = model(img_t)
         
     boxes, raw_boxes = decode_boxes(pred, config["S"], config["conf_thresh"], config["iou_thresh"])
-    base = os.path.splitext(os.path.basename(image_path))[0]
+    base = os.path.splitext(os.path.basename(image_path))[0]    # 图片文件名（无扩展名）
     
     draw_boxes(image_path, boxes, os.path.join(out_dir, f"{base}_pred.jpg"))
     save_txt(os.path.join(out_dir, f"{base}.txt"), boxes)
@@ -197,7 +192,7 @@ def run_test(config: dict, device: torch.device):
         img_exts = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
         files = []
         if os.path.isdir(image_dir):
-            files = [f for f in os.listdir(image_dir) if os.path.splitext(f)[1].lower() in img_exts]
+            files = [f for f in os.listdir(image_dir) if os.path.splitext(f)[1].lower() in img_exts]    # 过滤图片文件，仅保留指定扩展名
             
         count = 0
         with torch.no_grad():
@@ -234,7 +229,7 @@ def run_test(config: dict, device: torch.device):
             # 更新批次指标
             metrics.update(pred, targets, cfg["S"]) 
             
-            B = pred.size(0)
+            B = pred.size(0)    # 批次大小
             for b in range(B):
                 boxes, raw_boxes = decode_boxes(pred, cfg["S"], cfg["conf_thresh"], cfg["iou_thresh"], sample_idx=b)
                 

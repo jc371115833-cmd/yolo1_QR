@@ -10,7 +10,22 @@ from utils.utils import DetectionMetrics
 from utils.logger import get_lr
 
 
-def maybe_resume(search_dir, model, optimizer, device, logger) -> int:
+def maybe_resume(search_dir, model, optimizer, device, logger) -> int:  
+    """
+    检查搜索目录是否存在已保存的模型检查点。如果存在，提示用户是否继续训练。
+    如果用户选择继续训练，加载最近的检查点并返回开始训练的 epoch 数。
+    如果用户选择不继续训练，返回 1 表示从第 1 个 epoch 开始训练。
+
+    参数:
+    - search_dir: 搜索目录，用于查找已保存的模型检查点。
+    - model: 要训练的模型实例。
+    - optimizer: 用于训练模型的优化器实例。
+    - device: 模型运行的设备（如 'cuda' 或 'cpu'）。
+    - logger: 用于记录日志的日志记录器实例。
+
+    返回:
+    - int: 开始训练的 epoch 数。
+    """
     os.makedirs(search_dir, exist_ok=True)
     if not os.path.isdir(search_dir):
         latest = None
@@ -76,7 +91,7 @@ def train_one_epoch(model, dataloader, optimizer, device, S, epoch: Optional[int
 
         if metrics is not None:
             metrics.update(preds.detach(), targets.detach(), S)
-        if recorder is not None:
+        if recorder is not None:    # 记录每个 batch 的损失
             recorder.record_batch(int(epoch) if epoch is not None else 0, int(batch_idx), float(loss.item()))
         total_loss += loss.item()
         iterator.set_postfix(loss=f"{loss.item():.4f}")
