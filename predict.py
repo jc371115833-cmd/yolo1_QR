@@ -44,6 +44,7 @@ def read_predict_config(path: str) -> dict:
         "out_dir": pcfg.get("out_dir", "./predictions/single"),
         "run_test": bool(pcfg.get("run_test", False)),  # 是否运行测试集评估
         "test_batch_size": int(pcfg.get("test_batch_size", 64)),
+        "device": pcfg.get("device", "cuda:0"),  # 设备，cuda:0 或 cpu
     }
 
 def load_model(ckpt_path: str | None, device: torch.device) -> YOLOv1_QR:
@@ -273,7 +274,7 @@ def run_test(config: dict, device: torch.device):
 
 def main():
     config = read_predict_config('config.yaml') # 从配置文件加载
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device(config["device"])
     
     if config["run_test"]:
         run_test(config, device)

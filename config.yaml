@@ -2,12 +2,13 @@ train:
   data_dir: ./dataset/qrcode_public
   img_size: 512
   S: 4
-  batch_size: 64
+  batch_size: 16
   num_workers: 4
-  epochs: 200 # 训练轮数
+  epochs: 10 # 训练轮数
   save_interval: 5 # 保存模型的间隔epoch
   learning_rate: 0.0001
   log_dir: ./logs # 日志目录
+  device: cuda:0 # 设备，cuda:0 或 cpu
 
 predict:
   ckpt_path: './weights/epoch_195_weights.pth' # 模型权重路径
@@ -21,6 +22,7 @@ predict:
   out_dir: ./predictions/single
   run_test: true  # 是否运行测试集评估(测试所有测试集图片)
   test_batch_size: 16 # 测试集批量大小
+  device: cuda:0 # 设备，cuda:0 或 cpu
   
   # 实时检测参数设置
   webcam_index: 0 # 摄像头索引

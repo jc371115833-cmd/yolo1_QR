@@ -19,11 +19,11 @@ from models.yolov1QR import YOLOv1_QR
 from data.datasets import QRCodeDataset
 
 
-def read_train_config(path: str) -> tuple[str, int, int, int, int, int, float, str, int]:
+def read_train_config(path: str) -> tuple[str, int, int, int, int, int, float, str, int, str]:
     """读取并解析训练配置。
 
     返回值依次为:
-    data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, ckpt_dir, save_interval
+    data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, log_dir, save_interval, device
     """
     with open(path, 'r', encoding='utf-8') as f:
         cfg = yaml.safe_load(f)
@@ -38,7 +38,8 @@ def read_train_config(path: str) -> tuple[str, int, int, int, int, int, float, s
     learning_rate = float(tcfg.get('learning_rate'))
     log_dir = str(tcfg.get('log_dir'))
     save_interval = int(tcfg.get('save_interval', 1))
-    return data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, log_dir, save_interval
+    device = str(tcfg.get('device', 'cuda:0'))
+    return data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, log_dir, save_interval, device    
 
 
 
@@ -46,9 +47,9 @@ from utils.visualizer import plot_run
 
 def main() -> None:
     # 加载配置
-    data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, log_dir, save_interval = read_train_config('./config.yaml')
+    data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, log_dir, save_interval, device = read_train_config('./config.yaml')
 
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    device = torch.device(device)
     logger, run_dir, ckpt_dir, recorder = init_run_logger(log_dir, device, data_dir, img_size, S, batch_size, epochs)
 
     # 数据集与加载器

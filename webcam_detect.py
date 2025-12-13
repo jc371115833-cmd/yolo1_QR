@@ -21,6 +21,7 @@ def read_predict_config(path: str) -> dict:
         "record": bool(pcfg.get("record", False)),  # 是否录制视频
         "capture_fps": float(pcfg.get("capture_fps", 30.0)),    # 摄像头捕获帧率
         "record_fps": float(pcfg.get("record_fps", 30.0)),    # 视频录制帧率
+        "device": str(pcfg.get("device", "cuda:0")),    # 设备，cuda:0 或 cpu
     }
 
 from models.yolov1QR import YOLOv1_QR
@@ -73,8 +74,8 @@ def decode_boxes(pred: torch.Tensor, S: int, conf_thresh: float, iou_thresh: flo
 def main():
     import cv2
     cfg = read_predict_config("./config.yaml")
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device(cfg["device"])
+    
     ckpt_path = cfg["ckpt_path"] or ""
     if not ckpt_path:
         print("未找到权重文件，请在 predict.ckpt_path 指定或训练后再试")
