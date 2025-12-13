@@ -5,5 +5,5 @@ predictions/
 .trae/
 weights/
 
-QR-detection-yolo/
+QR-yolo8/
 qrcode_public/

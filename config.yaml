@@ -11,7 +11,7 @@ train:
 
 predict:
   ckpt_path: './weights/epoch_195_weights.pth' # 模型权重路径
-  data_dir: ./dataset/QR-detection-yolo
+  data_dir: ./dataset/qrcode_public
   img_size: 512
   S: 4
   conf_thresh: 0.4  # 置信度阈值，低于该值的检测框将被忽略

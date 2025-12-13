@@ -162,25 +162,26 @@ $$
 将数据集保存在 `./dataset/` 目录下，结构如下：
 
 ```
-./dataset/
-├── images/
-│   ├── train/
-│   │   ├── 000001.jpg
-│   │   ├── 000002.jpg
+./dataset/qrcode_public/
+├── train/
+│   ├── images/
+│   │   ├── 00000000.jpg
+│   │   ├── 00000001.jpg
 │   │   └── ...
-│   └── test/
-│       ├── 000301.jpg
-│       ├── 000302.jpg
+│   └── labels/
+│       ├── 00000000.txt
+│       ├── 00000001.txt
 │       └── ...
-└── labels/
-    ├── train/
-    │   ├── 000001.txt
-    │   ├── 000002.txt
-    │   └── ...
-    └── test/
-        ├── 000301.txt
-        ├── 000302.txt
-        └── ...
+├── test/
+│   ├── images/
+│   │   ├── 00003000.jpg
+│   │   ├── 00003001.jpg
+│   │   └── ...
+│   └── labels/
+│       ├── 00003000.txt
+│       ├── 00003001.txt
+│       └── ...
+└── dataset.yaml
 ```
 
 在 `config.yaml` 中的train部分配置训练参数，如数据集路径、批量大小、学习率等。然后在终端运行训练脚本：
@@ -190,7 +191,7 @@ python train.py
 ```
 
 *   **输出**: 日志和模型权重保存在 `logs/` 目录下。  
-*   **预训练权重**: 提供已训练好的模型权重：[百度网盘链接](https://pan.baidu.com/s/1GqtT--_dBsO1hufyjjAWZQ?pwd=3e2e)  提取码：`3e2e`
+*   **预训练权重**: 提供已训练好的模型权重：[百度网盘链接](https://pan.baidu.com/s/15jEp6nwrI7AGUBMB2AT-Ng?pwd=9rkc)  提取码：`9rkc`
 
 ### 3.2 预测 (Prediction)
 
@@ -200,10 +201,6 @@ python train.py
 在 `config.yaml` 中将 `run_test` 设为 `false`，可在predict部分配置单张图片路径、输出目录等
 
 ```bash
-# 使用命令行参数
-python predict.py --image ./test.png --out ./predictions/single
-
-# 或者仅使用 config.yaml 中的配置
 python predict.py
 ```
 运行后，将在 `./predictions/single/` 目录下保存预测结果图（包含检测框和置信度）。
@@ -212,7 +209,7 @@ python predict.py
 在 `config.yaml` 中将 `run_test` 设为 `true`，可在predict部分配置测试集路径、批量大小等。
 
 ```bash
-python predict.py --test
+python predict.py
 ```
 运行后评估整个测试集，计算 Precision, Recall, mIoU 等指标，生成可视化结果。
 
