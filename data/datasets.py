@@ -30,17 +30,13 @@ class QRCodeDataset(Dataset):
         self.img_size = img_size
         self.S = S
 
-        image_root = os.path.join(data_dir, 'images')
-        label_root = os.path.join(data_dir, 'labels')
-
-        if os.path.isdir(image_root) and os.path.isdir(label_root):
-            if if_train:
-                self.image_dir = os.path.join(image_root, 'train')
-                self.label_dir = os.path.join(label_root, 'train')
-            else:
-                self.image_dir  = os.path.join(image_root, 'test')
-                self.label_dir = os.path.join(label_root, 'test')
+        if if_train:
+            self.image_dir = os.path.join(data_dir, 'train/images')
+            self.label_dir = os.path.join(data_dir, 'train/labels')
         else:
+            self.image_dir  = os.path.join(data_dir, 'test/images')
+            self.label_dir = os.path.join(data_dir, 'test/labels')
+        if not os.path.isdir(self.image_dir) or not os.path.isdir(self.label_dir):
             raise FileNotFoundError("数据集目录不存在")
 
         img_exts = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}

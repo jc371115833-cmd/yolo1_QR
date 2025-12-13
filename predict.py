@@ -174,8 +174,8 @@ def run_test(config: dict, device: torch.device):
     model = load_model(ckpt_path, device)
     model.eval()
     
-    image_dir = os.path.join(config["data_dir"], "images", "test")
-    label_dir = os.path.join(config["data_dir"], "labels", "test")
+    image_dir = os.path.join(config["data_dir"], "test", "images")
+    label_dir = os.path.join(config["data_dir"], "test", "labels")
     save_base = os.path.join(config["save_dir"], "test")
     
     dirs = {
@@ -188,7 +188,7 @@ def run_test(config: dict, device: torch.device):
 
     # 如果没有标签目录，则仅执行批量预测
     if not os.path.isdir(label_dir):
-        tfm = build_transform(cfg["img_size"])
+        tfm = build_transform(config["img_size"])
         img_exts = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
         files = []
         if os.path.isdir(image_dir):
@@ -201,7 +201,7 @@ def run_test(config: dict, device: torch.device):
                 img = Image.open(img_path).convert("RGB")
                 img_t = tfm(img).unsqueeze(0).to(device)
                 pred = model(img_t)
-                boxes, raw_boxes = decode_boxes(pred, cfg["S"], cfg["conf_thresh"], cfg["iou_thresh"]) 
+                boxes, raw_boxes = decode_boxes(pred, config["S"], config["conf_thresh"], config["iou_thresh"]) 
                 
                 base = os.path.splitext(os.path.basename(img_file))[0]
                 save_txt(os.path.join(dirs["preds"], f"{base}.txt"), boxes)
@@ -212,9 +212,9 @@ def run_test(config: dict, device: torch.device):
         return
 
     # 有标签则进行完整评估
-    ds = QRCodeDataset(data_dir=cfg["data_dir"], img_size=cfg["img_size"], S=cfg["S"], if_train=False)
-    loader = DataLoader(ds, batch_size=cfg.get("test_batch_size", 64), shuffle=False, num_workers=0, pin_memory=(device.type == "cuda"))
-    metrics = DetectionMetrics(iou_thresh=cfg["iou_thresh"], conf_thresh=cfg["conf_thresh"])
+    ds = QRCodeDataset(data_dir=config["data_dir"], img_size=config["img_size"], S=config["S"], if_train=False)
+    loader = DataLoader(ds, batch_size=config.get("test_batch_size", 64), shuffle=False, num_workers=0, pin_memory=(device.type == "cuda"))
+    metrics = DetectionMetrics(iou_thresh=config["iou_thresh"], conf_thresh=config["conf_thresh"])
     
     all_det_boxes = []
     all_gt_boxes = {}
@@ -227,11 +227,11 @@ def run_test(config: dict, device: torch.device):
             pred = model(imgs)
             
             # 更新批次指标
-            metrics.update(pred, targets, cfg["S"]) 
+            metrics.update(pred, targets, config["S"]) 
             
             B = pred.size(0)    # 批次大小
             for b in range(B):
-                boxes, raw_boxes = decode_boxes(pred, cfg["S"], cfg["conf_thresh"], cfg["iou_thresh"], sample_idx=b)
+                boxes, raw_boxes = decode_boxes(pred, config["S"], config["conf_thresh"], config["iou_thresh"], sample_idx=b)
                 
                 # 收集预测框用于计算 AP (使用 NMS 后的框)
                 for box, score in boxes:
@@ -240,11 +240,11 @@ def run_test(config: dict, device: torch.device):
                 # 收集真实框
                 gts = []
                 t = targets[b].cpu() # (S, S, 5)
-                for j in range(cfg["S"]):
-                    for i in range(cfg["S"]):
+                for j in range(config["S"]):
+                    for i in range(config["S"]):
                         if t[j, i, 4] == 1:
                             x_off, y_off, w, h = t[j, i, 0:4].tolist()
-                            gts.append(cell_to_bbox(i, j, x_off, y_off, w, h, cfg["S"]))
+                            gts.append(cell_to_bbox(i, j, x_off, y_off, w, h, config["S"]))
                 all_gt_boxes[global_index] = gts
 
                 # 保存结果与可视化
@@ -257,7 +257,7 @@ def run_test(config: dict, device: torch.device):
                 global_index += 1
 
     precision, recall, miou = metrics.compute()
-    ap, precisions, recalls = compute_ap(all_det_boxes, all_gt_boxes, cfg["iou_thresh"])
+    ap, precisions, recalls = compute_ap(all_det_boxes, all_gt_boxes, config["iou_thresh"])
     
     print(f"Test Results: Precision={precision:.4f}, Recall={recall:.4f}, mIoU={miou:.4f}, AP={ap:.4f}")
     plot_pr_curve(precisions, recalls, ap, os.path.join(save_base, "pr_curve.png"))
