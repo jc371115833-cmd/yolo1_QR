@@ -93,7 +93,7 @@ def main():
         pass
 
     os.makedirs(cfg["live_save_dir"], exist_ok=True)
-    writer = None
+    writer = None   # 视频写入对象
     out_path = None
 
     def start_record(h_w):  # 开始录制视频
@@ -123,15 +123,15 @@ def main():
         start_record((w, h))
 
     try:
+        import PIL.Image as Image
         while True:
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            import PIL.Image as Image
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)    # 转换为 RGB 格式
             img = Image.fromarray(rgb)
-            img_t = tfm(img).unsqueeze(0).to(device)
+            img_t = tfm(img).unsqueeze(0).to(device)    # 转换为模型输入格式
             with torch.no_grad():
                 pred = model(img_t)
             boxes = decode_boxes(pred, cfg["S"], cfg["conf_thresh"], cfg["iou_thresh"]) 
-            for (x1, y1, x2, y2), score in boxes:
+            for (x1, y1, x2, y2), score in boxes:   # 遍历每个预测框
                 x1p = int(x1 * w)
                 y1p = int(y1 * h)
                 x2p = int(x2 * w)
@@ -147,7 +147,7 @@ def main():
             if writer is not None:
                 writer.write(frame)
 
-            key = cv2.waitKey(1) & 0xFF
+            key = cv2.waitKey(1) & 0xFF # 等待用户按键，1ms 超时
             if key == ord('q'):
                 break
             if key == ord('s'):
