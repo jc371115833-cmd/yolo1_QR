@@ -1,10 +1,10 @@
 train:
-  data_dir: ./dataset/qrcode_public
+  data_dir: ./dataset/QR-yolo8
   img_size: 512
   S: 4
   batch_size: 16
   num_workers: 4
-  epochs: 10 # 训练轮数
+  epochs: 200 # 训练轮数
   save_interval: 5 # 保存模型的间隔epoch
   learning_rate: 0.0001
   log_dir: ./logs # 日志目录
