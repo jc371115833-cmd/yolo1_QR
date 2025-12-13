@@ -19,60 +19,55 @@ from models.yolov1QR import YOLOv1_QR
 from data.datasets import QRCodeDataset
 
 
-def read_train_config(path: str) -> tuple[str, int, int, int, int, int, float, str, int, str]:
-    """读取并解析训练配置。
-
-    返回值依次为:
-    data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, log_dir, save_interval, device
-    """
+def read_train_config(path: str) -> dict:
+    """读取并解析训练配置，返回字典。"""
     with open(path, 'r', encoding='utf-8') as f:
         cfg = yaml.safe_load(f)
 
     tcfg = cfg.get('train', {})
-    data_dir = tcfg.get('data_dir')
-    img_size = int(tcfg.get('img_size'))
-    S = int(tcfg.get('S'))
-    batch_size = int(tcfg.get('batch_size'))
-    num_workers = int(tcfg.get('num_workers'))
-    epochs = int(tcfg.get('epochs'))
-    learning_rate = float(tcfg.get('learning_rate'))
-    log_dir = str(tcfg.get('log_dir'))
-    save_interval = int(tcfg.get('save_interval', 1))
-    device = str(tcfg.get('device', 'cuda:0'))
-    return data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, log_dir, save_interval, device    
+    return {
+        'data_dir': tcfg.get('data_dir'),
+        'img_size': int(tcfg.get('img_size')),
+        'S': int(tcfg.get('S')),
+        'batch_size': int(tcfg.get('batch_size')),
+        'num_workers': int(tcfg.get('num_workers')),
+        'epochs': int(tcfg.get('epochs')),
+        'learning_rate': float(tcfg.get('learning_rate')),
+        'log_dir': str(tcfg.get('log_dir')),
+        'save_interval': int(tcfg.get('save_interval', 1)),
+        'device': str(tcfg.get('device', 'cuda:0')),
+    }
 
 
 
 from utils.visualizer import plot_run
 
 def main() -> None:
-    # 加载配置
-    data_dir, img_size, S, batch_size, num_workers, epochs, learning_rate, log_dir, save_interval, device = read_train_config('./config.yaml')
+    cfg = read_train_config('./config.yaml')
 
-    device = torch.device(device)
-    logger, run_dir, ckpt_dir, recorder = init_run_logger(log_dir, device, data_dir, img_size, S, batch_size, epochs)
-
-    # 数据集与加载器
-    dataset = QRCodeDataset(data_dir=data_dir, img_size=img_size, S=S, if_train=True)
-    dataloader = DataLoader(
-        dataset,
-        batch_size=batch_size,
-        shuffle=True,
-        num_workers=num_workers,
-        pin_memory=(device.type == 'cuda'), # 仅当使用 CUDA 时启用，可提升数据加载速度
+    device = torch.device(cfg['device'])
+    logger, run_dir, ckpt_dir, recorder = init_run_logger(
+        cfg['log_dir'], device, cfg['data_dir'], cfg['img_size'], cfg['S'], cfg['batch_size'], cfg['epochs']
     )
 
-    # 模型与优化器
+    dataset = QRCodeDataset(data_dir=cfg['data_dir'], img_size=cfg['img_size'], S=cfg['S'], if_train=True)
+    dataloader = DataLoader(
+        dataset,
+        batch_size=cfg['batch_size'],
+        shuffle=True,
+        num_workers=cfg['num_workers'],
+        pin_memory=(device.type == 'cuda'),
+    )
+
     model = YOLOv1_QR().to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+    optimizer = torch.optim.Adam(model.parameters(), lr=cfg['learning_rate'])
 
-    # 断点续训选择
-    start_epoch = maybe_resume(log_dir, model, optimizer, device, logger)
+    start_epoch = maybe_resume(cfg['log_dir'], model, optimizer, device, logger)
 
-    # 训练循环
-    run_training(model, dataloader, optimizer, device, S, start_epoch, epochs, ckpt_dir, logger, recorder, save_interval)
+    run_training(
+        model, dataloader, optimizer, device, cfg['S'], start_epoch, cfg['epochs'], ckpt_dir, logger, recorder, cfg['save_interval']
+    )
 
-    # 训练结束后自动可视化
     logger.info(f"Training finished. Plotting metrics to {run_dir}...")
     try:
         plot_run(run_dir)
