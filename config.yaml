@@ -1,5 +1,6 @@
 train:
   data_dir: ./dataset/QR-yolo8
+  continue_model: '' # 继续训练的模型路径
   img_size: 512
   S: 4
   batch_size: 16
@@ -8,7 +9,7 @@ train:
   save_interval: 5 # 保存模型的间隔epoch
   learning_rate: 0.0001
   log_dir: ./logs # 日志目录
-  device: cpu # 设备，cuda:0 或 cpu
+  device: cuda:0 # 设备，cuda:0 或 cpu
 
 predict:
   ckpt_path: './weights/epoch_195_weights.pth' # 模型权重路径

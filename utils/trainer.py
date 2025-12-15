@@ -10,14 +10,14 @@ from utils.utils import DetectionMetrics
 from utils.logger import get_lr
 
 
-def maybe_resume(search_dir, model, optimizer, device, logger) -> int:  
+def if_continue(continue_model, model, optimizer, device, logger) -> int:  
     """
-    检查搜索目录是否存在已保存的模型检查点。如果存在，提示用户是否继续训练。
-    如果用户选择继续训练，加载最近的检查点并返回开始训练的 epoch 数。
+    检查是否继续训练。如果存在已保存的模型检查点，提示用户是否继续训练。
+    如果用户选择继续训练，加载输入的模型检查点并返回开始训练的 epoch 数。
     如果用户选择不继续训练，返回 1 表示从第 1 个 epoch 开始训练。
 
     参数:
-    - search_dir: 搜索目录，用于查找已保存的模型检查点。
+    - continue_model: 继续训练的模型路径。
     - model: 要训练的模型实例。
     - optimizer: 用于训练模型的优化器实例。
     - device: 模型运行的设备（如 'cuda' 或 'cpu'）。
@@ -26,30 +26,13 @@ def maybe_resume(search_dir, model, optimizer, device, logger) -> int:
     返回:
     - int: 开始训练的 epoch 数。
     """
-    os.makedirs(search_dir, exist_ok=True)
-    if not os.path.isdir(search_dir):
-        latest = None
-    else:
-        latest = None
-        latest_mtime = -1.0
-        for root, _, files in os.walk(search_dir):
-            for f in files:
-                if f.endswith('.pth'):
-                    path = os.path.join(root, f)
-                    try:
-                        mtime = os.path.getmtime(path)
-                    except Exception:
-                        mtime = 0.0
-                    if mtime > latest_mtime:
-                        latest_mtime = mtime
-                        latest = path
-
+    
     start_epoch = 1
-    if latest is not None:
-        logger.info(f'[Resume] 检测到已有模型: {latest}')
-        ans = input('检测到已有模型，是否继续训练(加载最近检查点)? (y/n): ').strip().lower()
+    if continue_model is not None:
+        logger.info(f'[Resume] 检测到已有模型: {continue_model}')
+        ans = input('检测到已有模型，是否继续训练? (y/n): ').strip().lower()
         if ans == 'y':
-            state = torch.load(latest, map_location=device)
+            state = torch.load(continue_model, map_location=device)
             model.load_state_dict(state['model_state'])
             try:
                 optimizer.load_state_dict(state['optimizer_state'])

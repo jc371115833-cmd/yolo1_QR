@@ -13,7 +13,7 @@ import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 from utils.logger import init_run_logger
-from utils.trainer import maybe_resume, run_training
+from utils.trainer import if_continue, run_training
 
 from models.yolov1QR import YOLOv1_QR
 from data.datasets import QRCodeDataset
@@ -27,6 +27,7 @@ def read_train_config(path: str) -> dict:
     tcfg = cfg.get('train', {})
     return {
         'data_dir': tcfg.get('data_dir'),
+        'continue_model': tcfg.get('continue_model'),
         'img_size': int(tcfg.get('img_size')),
         'S': int(tcfg.get('S')),
         'batch_size': int(tcfg.get('batch_size')),
@@ -62,7 +63,7 @@ def main() -> None:
     model = YOLOv1_QR().to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg['learning_rate'])
 
-    start_epoch = maybe_resume(cfg['log_dir'], model, optimizer, device, logger)
+    start_epoch = if_continue(cfg['continue_model'], model, optimizer, device, logger)
 
     run_training(
         model, dataloader, optimizer, device, cfg['S'], start_epoch, cfg['epochs'], ckpt_dir, logger, recorder, cfg['save_interval']
