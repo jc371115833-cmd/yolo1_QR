@@ -18,7 +18,6 @@ from utils.trainer import if_continue, run_training
 from models.yolov1QR import YOLOv1_QR
 from data.datasets import QRCodeDataset
 
-
 def read_train_config(path: str) -> dict:
     """读取并解析训练配置，返回字典。"""
     with open(path, 'r', encoding='utf-8') as f:
